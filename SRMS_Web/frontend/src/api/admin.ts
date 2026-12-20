@@ -3,6 +3,7 @@ import type {
   AdminUserItem,
   CreateUserPayload,
   CreateUserResponse,
+  DeleteUserResponse,
   PendingRoleRequestItem,
   ReviewRoleRequestPayload,
   ReviewRoleRequestResponse,
@@ -59,6 +60,19 @@ export async function updateAdminUserRole(
     {
       method: "PATCH",
       body: payload,
+      csrfToken,
+    }
+  );
+}
+
+export async function deleteAdminUser(
+  username: string,
+  csrfToken: string
+): Promise<DeleteUserResponse> {
+  return apiRequest<DeleteUserResponse>(
+    `/api/admin/users/${encodeURIComponent(username)}`,
+    {
+      method: "DELETE",
       csrfToken,
     }
   );

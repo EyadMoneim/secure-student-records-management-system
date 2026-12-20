@@ -142,6 +142,19 @@ def test_admin_readonly_and_safe_guards(demo_creds: dict[str, str]) -> None:
         assert client.get("/api/admin/role-requests/pending").status_code == 200
 
         # Safe rejections (0 DB writes)
+        assert (
+            client.post(
+                "/api/admin/users",
+                json={
+                    "username": "second_admin",
+                    "password": "synthetic_password",
+                    "role": "Admin",
+                    "clearanceLevel": 4,
+                },
+                headers={"Origin": ALLOWED_ORIGIN, "X-CSRF-Token": csrf},
+            ).status_code
+            == 422
+        )
         for bad_role in ("Admin", "Guest"):
             assert (
                 client.patch(
@@ -155,6 +168,13 @@ def test_admin_readonly_and_safe_guards(demo_creds: dict[str, str]) -> None:
             client.patch(
                 "/api/admin/users/srms_admin/role",
                 json={"newRole": "TA"},
+                headers={"Origin": ALLOWED_ORIGIN, "X-CSRF-Token": csrf},
+            ).status_code
+            == 400
+        )
+        assert (
+            client.delete(
+                "/api/admin/users/srms_admin",
                 headers={"Origin": ALLOWED_ORIGIN, "X-CSRF-Token": csrf},
             ).status_code
             == 400

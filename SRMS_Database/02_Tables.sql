@@ -169,6 +169,7 @@ GO
 /* ---------------------------------------------------------------------------
    Helpful indexes for the security/reporting queries
    --------------------------------------------------------------------------- */
+CREATE UNIQUE INDEX UX_USERS_SingleAdmin ON tbl.USERS(Role) WHERE Role = N'Admin';
 CREATE INDEX IX_GRADES_Student ON tbl.GRADES(StudentID);
 CREATE INDEX IX_GRADES_Course  ON tbl.GRADES(CourseID);
 CREATE INDEX IX_ATTENDANCE_Course ON tbl.ATTENDANCE(CourseID);

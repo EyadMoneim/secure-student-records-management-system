@@ -44,6 +44,8 @@ IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'srms_admin')
     CREATE LOGIN srms_admin
         WITH PASSWORD = N'Admin#123', CHECK_POLICY = OFF, CHECK_EXPIRATION = OFF;
 GO
+GRANT ALTER ANY LOGIN TO srms_admin WITH GRANT OPTION;
+GO
 IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'srms_instructor')
     CREATE LOGIN srms_instructor
         WITH PASSWORD = N'Instr#123', CHECK_POLICY = OFF, CHECK_EXPIRATION = OFF;
@@ -182,6 +184,7 @@ GRANT SELECT  ON SCHEMA::rpt TO Admin;
    database-wide ALTER ANY ROLE.  In a production system the membership change
    would instead be performed by a dedicated provisioning account. */
 GRANT ALTER ANY ROLE TO Admin;
+GRANT ALTER ANY USER TO Admin;
 GO
 
 /* Instructor */

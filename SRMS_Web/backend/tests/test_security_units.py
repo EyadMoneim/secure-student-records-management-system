@@ -26,7 +26,11 @@ from app.db.errors import (
 from app.main import create_app
 from app.routes.courses import _build_attendance_trend
 from app.routes.student import _map_grades
-from app.schemas.admin import DBA_PROVISIONING_WARNING, GUEST_PROMOTION_WARNING
+from app.schemas.admin import (
+    DBA_PROVISIONING_WARNING,
+    DBA_REMOVAL_NOTICE,
+    GUEST_PROMOTION_WARNING,
+)
 from app.utils.formatting import build_grade_buckets, percent, split_course_name
 
 ALLOWED_ORIGIN = "http://127.0.0.1:5173"
@@ -335,7 +339,7 @@ def test_mocked_admin_writes_and_guards(client: TestClient) -> None:
         )
     assert r_add.status_code == 201
     assert "synthetic_new_password" not in r_add.text
-    assert r_add.json()["dbaProvisioningRequired"] is True
+    assert r_add.json()["dbaProvisioningRequired"] is False
     assert r_add.json()["notice"] == DBA_PROVISIONING_WARNING
     mock_exec.assert_called_once_with(
         "srms_admin",
@@ -346,6 +350,21 @@ def test_mocked_admin_writes_and_guards(client: TestClient) -> None:
         "Student",
         2,
     )
+
+    # Creating a new Admin account is automatically refused (single Admin only)
+    with patch("app.routes.admin.call_procedure_execute") as mock_exec:
+        r_add_admin = client.post(
+            "/api/admin/users",
+            json={
+                "username": "second_admin",
+                "password": "synthetic_new_password",
+                "role": "Admin",
+                "clearanceLevel": 4,
+            },
+            headers={"Origin": ALLOWED_ORIGIN, "X-CSRF-Token": csrf},
+        )
+    assert r_add_admin.status_code == 422
+    assert mock_exec.call_count == 0
 
     # Direct role change rejects Admin & Guest (422) and self-change (400)
     for bad in ("Admin", "Guest"):
@@ -395,6 +414,31 @@ def test_mocked_admin_writes_and_guards(client: TestClient) -> None:
         assert r_rev.status_code == 200 and r_rev.json()["decision"] == decision
         mock_exec.assert_called_once_with(
             "srms_admin", "synthetic_test_secret", "sec.usp_ReviewRoleRequest", 9, decision, "Reviewed"
+        )
+
+    # Remove user -> blocks self-removal (400), allows removing any other user via sec.usp_DeleteUser
+    with patch("app.routes.admin.call_procedure_query", return_value=fake_users), patch(
+        "app.routes.admin.call_procedure_execute"
+    ) as mock_exec:
+        r_del_self = client.delete(
+            "/api/admin/users/srms_admin",
+            headers={"Origin": ALLOWED_ORIGIN, "X-CSRF-Token": csrf},
+        )
+        assert r_del_self.status_code == 400
+        assert mock_exec.call_count == 0
+
+        r_del_other = client.delete(
+            "/api/admin/users/eyad",
+            headers={"Origin": ALLOWED_ORIGIN, "X-CSRF-Token": csrf},
+        )
+        assert r_del_other.status_code == 200
+        assert r_del_other.json() == {
+            "deleted": True,
+            "username": "eyad",
+            "notice": DBA_REMOVAL_NOTICE,
+        }
+        mock_exec.assert_called_once_with(
+            "srms_admin", "synthetic_test_secret", "sec.usp_DeleteUser", "eyad"
         )
 
 

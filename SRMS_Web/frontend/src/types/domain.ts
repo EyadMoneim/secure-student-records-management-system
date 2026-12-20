@@ -273,6 +273,12 @@ export interface UpdateUserRoleResponse {
   warning: string | null;
 }
 
+export interface DeleteUserResponse {
+  deleted: boolean;
+  username: string;
+  notice: string;
+}
+
 export interface PendingRoleRequestItem {
   requestId: number;
   username: string;

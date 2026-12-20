@@ -10,15 +10,19 @@ ApplicationRole = Literal["Admin", "Instructor", "TA", "Student", "Guest"]
 DirectTargetRole = Literal["Instructor", "TA", "Student"]
 
 DBA_PROVISIONING_WARNING = (
-    "Creating this application user does not create a SQL Server login. "
-    "A DBA must manually provision the SQL Server login, database user, "
-    "and required role before this account can authenticate."
+    "Application account created in tbl.USERS and provisioned with a SQL Server "
+    "login, database user, and SQL role membership. This account can sign in immediately."
 )
 
 GUEST_PROMOTION_WARNING = (
     "Role updated in tbl.USERS, but SQL Server's sec.usp_UpdateUserRole does not "
     "drop stale GuestRole membership when promoting a Guest account. Verify SQL "
     "database role membership manually as DBA."
+)
+
+DBA_REMOVAL_NOTICE = (
+    "Application account removed from tbl.USERS along with its SQL Server "
+    "database user and login (when present)."
 )
 
 
@@ -60,6 +64,15 @@ class CreateUserRequest(BaseModel):
             raise ValueError("Password contains invalid control characters.")
         return value
 
+    @field_validator("role")
+    @classmethod
+    def _reject_new_admin(cls, value: ApplicationRole) -> ApplicationRole:
+        if value == "Admin":
+            raise ValueError(
+                "Only one Admin account is permitted. Creating a new Admin user is refused."
+            )
+        return value
+
 
 class CreateUserResponse(BaseModel):
     """Safe creation confirmation (never includes password or hash)."""
@@ -69,7 +82,7 @@ class CreateUserResponse(BaseModel):
     role: ApplicationRole
     clearanceLevel: int
     clearanceLabel: str
-    dbaProvisioningRequired: bool = True
+    dbaProvisioningRequired: bool = False
     notice: str = DBA_PROVISIONING_WARNING
 
 
@@ -89,6 +102,14 @@ class UpdateUserRoleResponse(BaseModel):
     username: str
     newRole: DirectTargetRole
     warning: str | None = None
+
+
+class DeleteUserResponse(BaseModel):
+    """Confirmation after sec.usp_DeleteUser removes an account from tbl.USERS."""
+
+    deleted: bool = True
+    username: str
+    notice: str = DBA_REMOVAL_NOTICE
 
 
 class PendingRoleRequestItem(BaseModel):

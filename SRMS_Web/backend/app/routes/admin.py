@@ -3,6 +3,7 @@
 - GET  /api/admin/users                        (sec.usp_ListUsers)
 - POST /api/admin/users                        (sec.usp_CreateUser — tbl.USERS only, DBA notice)
 - PATCH /api/admin/users/{username}/role       (sec.usp_UpdateUserRole — Student/TA/Instructor only)
+- DELETE /api/admin/users/{username}           (sec.usp_DeleteUser — removes tbl.USERS row)
 - GET  /api/admin/role-requests/pending        (sec.usp_ListPendingRoleRequests)
 - POST /api/admin/role-requests/{id}/review    (sec.usp_ReviewRoleRequest — Approved / Denied)
 """
@@ -24,6 +25,7 @@ from app.db.executor import (
 )
 from app.schemas.admin import (
     DBA_PROVISIONING_WARNING,
+    DBA_REMOVAL_NOTICE,
     GUEST_PROMOTION_WARNING,
     AdminActivityItem,
     AdminOverviewMetrics,
@@ -32,6 +34,7 @@ from app.schemas.admin import (
     CourseEnrollmentItem,
     CreateUserRequest,
     CreateUserResponse,
+    DeleteUserResponse,
     PendingRoleRequestItem,
     ReviewRoleRequestPayload,
     ReviewRoleRequestResponse,
@@ -255,11 +258,18 @@ def create_user(
     payload: CreateUserRequest,
     session: SessionRecord = Depends(require_authenticated_mutation),
 ) -> CreateUserResponse:
-    """Insert an application account into tbl.USERS via sec.usp_CreateUser.
+    """Insert an application account into tbl.USERS via sec.usp_CreateUser
+    and provision its SQL Server login, database user, and SQL role.
 
-    Does NOT create a SQL Server login, database user, or SQL role membership.
+    Refuses creating additional Admin accounts (only one Admin is permitted).
     Never logs or echoes the submitted password.
     """
+    if payload.role == "Admin":
+        raise HTTPException(
+            status_code=400,
+            detail="Only one Admin account is permitted. Creating a new Admin user is refused.",
+        )
+
     call_procedure_execute(
         session.username,
         session.password,
@@ -275,7 +285,7 @@ def create_user(
         role=payload.role,
         clearanceLevel=payload.clearanceLevel,
         clearanceLabel=clearance_label(payload.clearanceLevel),
-        dbaProvisioningRequired=True,
+        dbaProvisioningRequired=False,
         notice=DBA_PROVISIONING_WARNING,
     )
 
@@ -335,6 +345,46 @@ def update_user_role(
         username=target_username,
         newRole=payload.newRole,
         warning=GUEST_PROMOTION_WARNING if was_guest else None,
+    )
+
+
+@router.delete("/users/{username}", response_model=DeleteUserResponse)
+def delete_user(
+    username: str = Path(..., min_length=1, max_length=50),
+    session: SessionRecord = Depends(require_authenticated_mutation),
+) -> DeleteUserResponse:
+    """Remove an application account from tbl.USERS via sec.usp_DeleteUser.
+
+    Checks Admin permission via SQL Server first, blocks removing the caller's
+    own active account, and delegates FK cleanup and deletion to SQL Server.
+    """
+    target_username = username.strip()
+    if not target_username:
+        raise HTTPException(status_code=400, detail="Target username is required.")
+
+    call_procedure_query(
+        session.username,
+        session.password,
+        "sec.usp_ListUsers",
+    )
+
+    if target_username.lower() == session.username.lower():
+        raise HTTPException(
+            status_code=400,
+            detail="You cannot remove your own account.",
+        )
+
+    call_procedure_execute(
+        session.username,
+        session.password,
+        "sec.usp_DeleteUser",
+        target_username,
+    )
+
+    return DeleteUserResponse(
+        deleted=True,
+        username=target_username,
+        notice=DBA_REMOVAL_NOTICE,
     )
 
 

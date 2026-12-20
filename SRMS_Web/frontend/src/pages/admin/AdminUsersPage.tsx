@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   createAdminUser,
+  deleteAdminUser,
   getAdminUsers,
   updateAdminUserRole,
 } from "../../api/admin";
 import { DataTable, type DataColumn } from "../../components/common/DataTable";
-import { DbaProvisioningNotice } from "../../components/common/DbaProvisioningNotice";
 import { ErrorBanner } from "../../components/common/ErrorBanner";
 import { HeroBanner } from "../../components/common/HeroBanner";
 import { LoadingState } from "../../components/common/LoadingState";
@@ -68,11 +68,6 @@ export function AdminUsersPage() {
     tone: "success" | "error";
   } | null>(null);
 
-  // Post-create DBA reminder banner
-  const [lastCreatedUsername, setLastCreatedUsername] = useState<string | null>(
-    null
-  );
-
   // Add User modal state
   const [addOpen, setAddOpen] = useState(false);
   const [newUsername, setNewUsername] = useState("");
@@ -90,6 +85,11 @@ export function AdminUsersPage() {
   const [roleSubmitting, setRoleSubmitting] = useState(false);
   const [roleError, setRoleError] = useState<string | null>(null);
   const [roleWarning, setRoleWarning] = useState<string | null>(null);
+
+  // Remove User confirmation modal state
+  const [deleteTarget, setDeleteTarget] = useState<AdminUserItem | null>(null);
+  const [deleteSubmitting, setDeleteSubmitting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const loadUsers = useCallback(
     async (signal?: AbortSignal) => {
@@ -155,6 +155,12 @@ export function AdminUsersPage() {
       setAddError("Password is required.");
       return;
     }
+    if (newRole === "Admin") {
+      setAddError(
+        "Only one Admin account is permitted. Creating a new Admin user is refused."
+      );
+      return;
+    }
     if (newClearance < 1 || newClearance > 4) {
       setAddError("Clearance level must be between 1 and 4.");
       return;
@@ -177,9 +183,8 @@ export function AdminUsersPage() {
       );
       setNewPassword("");
       setAddOpen(false);
-      setLastCreatedUsername(created.username);
       setToast({
-        message: `Application user '${created.username}' inserted into tbl.USERS. Manual DBA SQL login provisioning is still required.`,
+        message: `Created user '${created.username}' (${created.role}). They can sign in immediately.`,
         tone: "success",
       });
       await loadUsers();
@@ -249,6 +254,46 @@ export function AdminUsersPage() {
     }
   };
 
+  const openDeleteModal = (target: AdminUserItem) => {
+    setDeleteTarget(target);
+    setDeleteError(null);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!deleteTarget || !csrfToken) {
+      return;
+    }
+
+    if (
+      currentUser &&
+      deleteTarget.username.toLowerCase() === currentUser.username.toLowerCase()
+    ) {
+      setDeleteError("You cannot remove your own account.");
+      return;
+    }
+
+    setDeleteSubmitting(true);
+    setDeleteError(null);
+    try {
+      const res = await deleteAdminUser(deleteTarget.username, csrfToken);
+      setDeleteTarget(null);
+      setToast({
+        message: `Removed application user '${res.username}'.`,
+        tone: "success",
+      });
+      await loadUsers();
+      await refreshSession();
+    } catch (err: unknown) {
+      setDeleteError(
+        err instanceof ApiError
+          ? err.detail
+          : "Unable to remove the application user."
+      );
+    } finally {
+      setDeleteSubmitting(false);
+    }
+  };
+
   const columns: DataColumn<AdminUserItem>[] = [
     {
       key: "username",
@@ -299,20 +344,34 @@ export function AdminUsersPage() {
         const isSelf =
           currentUser !== null &&
           row.username.toLowerCase() === currentUser.username.toLowerCase();
-        return (
+        return isSelf ? (
           <button
             type="button"
             className="secondary-button button-sm"
-            onClick={() => openRoleModal(row)}
-            disabled={isSelf}
-            title={
-              isSelf
-                ? "You cannot change your own role."
-                : `Change role for ${row.username}`
-            }
+            disabled
+            title="You cannot change your own role or remove your own account."
           >
-            {isSelf ? "Own Account" : "Change Role"}
+            Own Account
           </button>
+        ) : (
+          <div className="row-actions">
+            <button
+              type="button"
+              className="secondary-button button-sm"
+              onClick={() => openRoleModal(row)}
+              title={`Change role for ${row.username}`}
+            >
+              Change Role
+            </button>
+            <button
+              type="button"
+              className="danger-button button-sm"
+              onClick={() => openDeleteModal(row)}
+              title={`Remove ${row.username}`}
+            >
+              Remove
+            </button>
+          </div>
         );
       },
     },
@@ -336,10 +395,6 @@ export function AdminUsersPage() {
           tone={toast.tone}
           onDismiss={() => setToast(null)}
         />
-      )}
-
-      {lastCreatedUsername && (
-        <DbaProvisioningNotice username={lastCreatedUsername} />
       )}
 
       {roleWarning && (
@@ -436,10 +491,10 @@ export function AdminUsersPage() {
             </h3>
             <p className="card-description">
               Creates a salted <code>SHA2_512</code> account row in{" "}
-              <code>tbl.USERS</code> via <code>sec.usp_CreateUser</code>.
+              <code>tbl.USERS</code> and provisions its SQL Server login,
+              database user, and SQL role via <code>sec.usp_CreateUser</code> so
+              the account can sign in immediately.
             </p>
-
-            <DbaProvisioningNotice />
 
             <form onSubmit={(e) => void handleAddSubmit(e)} noValidate>
               <div className="form-field">
@@ -506,7 +561,9 @@ export function AdminUsersPage() {
                     <option value="TA">TA</option>
                     <option value="Instructor">Instructor</option>
                     <option value="Guest">Guest</option>
-                    <option value="Admin">Admin</option>
+                    <option value="Admin" disabled>
+                      Admin (Refused — Single Admin Only)
+                    </option>
                   </select>
                 </div>
 
@@ -528,6 +585,12 @@ export function AdminUsersPage() {
                   </select>
                 </div>
               </div>
+
+              <p className="info-note">
+                Only one <code>Admin</code> account is permitted in SRMS. Any
+                attempt to create another <code>Admin</code> user is
+                automatically refused.
+              </p>
 
               {addError && (
                 <p className="error-note" role="alert">
@@ -638,6 +701,59 @@ export function AdminUsersPage() {
                 {roleSubmitting
                   ? "Updating..."
                   : `Confirm Change to ${selectedTargetRole}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* ---------- Remove User Confirmation Modal ---------- */}
+      {deleteTarget && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="remove-user-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !deleteSubmitting) {
+              setDeleteTarget(null);
+            }
+          }}
+        >
+          <div className="modal-card modal-card--wide">
+            <h3 id="remove-user-modal-title" className="section-heading">
+              Confirm Remove User
+            </h3>
+            <p className="card-description">
+              Removing <strong>{deleteTarget.username}</strong> (
+              <strong>{deleteTarget.role}</strong>) deletes the account row from{" "}
+              <code>tbl.USERS</code>, unlinks any profile or audit references
+              while preserving academic records, removes any TA course assignments
+              or role requests, and drops its SQL Server user and login via{" "}
+              <code>sec.usp_DeleteUser</code>.
+            </p>
+
+            {deleteError && (
+              <p className="error-note" role="alert">
+                {deleteError}
+              </p>
+            )}
+
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deleteSubmitting}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="danger-button"
+                onClick={() => void handleDeleteConfirm()}
+                disabled={deleteSubmitting}
+              >
+                {deleteSubmitting ? "Removing..." : "Confirm Remove"}
               </button>
             </div>
           </div>

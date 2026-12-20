@@ -257,6 +257,7 @@ GO
 /* ---------------------------------------------------------------------------
    Helpful indexes for the security/reporting queries
    --------------------------------------------------------------------------- */
+CREATE UNIQUE INDEX UX_USERS_SingleAdmin ON tbl.USERS(Role) WHERE Role = N'Admin';
 CREATE INDEX IX_GRADES_Student ON tbl.GRADES(StudentID);
 CREATE INDEX IX_GRADES_Course  ON tbl.GRADES(CourseID);
 CREATE INDEX IX_ATTENDANCE_Course ON tbl.ATTENDANCE(CourseID);
@@ -874,6 +875,29 @@ BEGIN
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
         THROW;
     END CATCH
+
+    DECLARE @qDelUser NVARCHAR(128) = QUOTENAME(@canonicalUsername);
+    DECLARE @dropSql  NVARCHAR(MAX);
+
+    IF DATABASE_PRINCIPAL_ID(@canonicalUsername) IS NOT NULL
+       AND HAS_PERMS_BY_NAME(NULL, 'DATABASE', 'ALTER ANY USER') = 1
+    BEGIN
+        SET @dropSql = N'DROP USER ' + @qDelUser + N';';
+        EXEC sp_executesql @dropSql;
+    END
+
+    IF SUSER_ID(@canonicalUsername) IS NOT NULL
+       AND @@TRANCOUNT = 0
+       AND HAS_PERMS_BY_NAME(NULL, NULL, 'ALTER ANY LOGIN') = 1
+    BEGIN
+        BEGIN TRY
+            SET @dropSql = N'DROP LOGIN ' + @qDelUser + N';';
+            EXEC sp_executesql @dropSql;
+        END TRY
+        BEGIN CATCH
+            /* Ignore if the login currently holds an active external connection. */
+        END CATCH
+    END
 END;
 GO
 
@@ -1054,9 +1078,9 @@ GO
    ============================================================================ */
 
 /* ---------------------------------------------------------------------------
-   Create an application account.
-   NOTE: a DBA must also create the SQL login / database user and role
-   membership (the demo seed script does this for the five test accounts).
+   Create an application account and provision its SQL Server login,
+   database user, and SQL role membership when the caller holds server-level
+   login-management privileges (so newly created accounts can sign in right away).
    --------------------------------------------------------------------------- */
 CREATE OR ALTER PROCEDURE sec.usp_CreateUser
     @Username       NVARCHAR(50),
@@ -1070,16 +1094,21 @@ BEGIN
     IF ISNULL(sec.fn_CurrentRole(), N'') <> N'Admin'
         THROW 50080, 'Access denied: only Admin can create application users.', 1;
 
-    IF @Username IS NULL OR @Password IS NULL
+    DECLARE @cleanUsername NVARCHAR(50) = LTRIM(RTRIM(ISNULL(@Username, N'')));
+
+    IF @cleanUsername = N'' OR @Password IS NULL OR LEN(LTRIM(RTRIM(@Password))) = 0
         THROW 50084, 'Username and Password are required.', 1;
 
     IF @Role IS NULL OR @Role NOT IN (N'Admin', N'Instructor', N'TA', N'Student', N'Guest')
         THROW 50081, 'Invalid role.', 1;
 
+    IF @Role = N'Admin'
+        THROW 50085, 'Only one Admin account is permitted. Creating a new Admin user is refused.', 1;
+
     IF @ClearanceLevel IS NULL OR @ClearanceLevel NOT BETWEEN 1 AND 4
         THROW 50082, 'ClearanceLevel must be between 1 and 4.', 1;
 
-    IF EXISTS (SELECT 1 FROM tbl.USERS WHERE Username = @Username)
+    IF EXISTS (SELECT 1 FROM tbl.USERS WHERE Username = @cleanUsername)
         THROW 50083, 'Username already exists.', 1;
 
     DECLARE @salt VARBINARY(32) = CRYPT_GEN_RANDOM(32);
@@ -1091,9 +1120,78 @@ BEGIN
     EXEC sec.usp_OpenKey;
 
     INSERT INTO tbl.USERS (Username, Username_Enc, PasswordHash, PasswordSalt, Role, ClearanceLevel)
-    VALUES (@Username,
-            EncryptByKey(Key_GUID(N'SRMS_AES_Key'), @Username),
+    VALUES (@cleanUsername,
+            EncryptByKey(Key_GUID(N'SRMS_AES_Key'), @cleanUsername),
             @hash, @salt, @Role, @ClearanceLevel);
+
+    CLOSE SYMMETRIC KEY SRMS_AES_Key;
+
+    IF @@TRANCOUNT = 0
+       AND HAS_PERMS_BY_NAME(NULL, NULL, 'ALTER ANY LOGIN') = 1
+       AND HAS_PERMS_BY_NAME(NULL, 'DATABASE', 'ALTER ANY USER') = 1
+    BEGIN
+        BEGIN TRY
+            DECLARE @sqlRole NVARCHAR(20) =
+                CASE WHEN @Role = N'Guest' THEN N'GuestRole' ELSE @Role END;
+            DECLARE @qUser NVARCHAR(128) = QUOTENAME(@cleanUsername);
+            DECLARE @qPass NVARCHAR(300) = QUOTENAME(@Password, '''');
+            DECLARE @qRole NVARCHAR(128) = QUOTENAME(@sqlRole);
+            DECLARE @ddl   NVARCHAR(MAX);
+
+            IF SUSER_ID(@cleanUsername) IS NULL
+                SET @ddl = N'CREATE LOGIN ' + @qUser + N' WITH PASSWORD = ' + @qPass
+                         + N', DEFAULT_DATABASE = [SRMS], CHECK_POLICY = OFF, CHECK_EXPIRATION = OFF;';
+            ELSE
+                SET @ddl = N'ALTER LOGIN ' + @qUser + N' WITH PASSWORD = ' + @qPass
+                         + N', DEFAULT_DATABASE = [SRMS], CHECK_POLICY = OFF, CHECK_EXPIRATION = OFF;';
+            EXEC sp_executesql @ddl;
+
+            IF DATABASE_PRINCIPAL_ID(@cleanUsername) IS NULL
+                SET @ddl = N'CREATE USER ' + @qUser + N' FOR LOGIN ' + @qUser + N';';
+            ELSE
+                SET @ddl = N'ALTER USER ' + @qUser + N' WITH LOGIN = ' + @qUser + N';';
+            EXEC sp_executesql @ddl;
+
+            IF ISNULL(IS_ROLEMEMBER(N'Admin', @cleanUsername), 0) = 1 AND @sqlRole <> N'Admin'
+                BEGIN SET @ddl = N'ALTER ROLE [Admin] DROP MEMBER ' + @qUser + N';'; EXEC sp_executesql @ddl; END
+            IF ISNULL(IS_ROLEMEMBER(N'Instructor', @cleanUsername), 0) = 1 AND @sqlRole <> N'Instructor'
+                BEGIN SET @ddl = N'ALTER ROLE [Instructor] DROP MEMBER ' + @qUser + N';'; EXEC sp_executesql @ddl; END
+            IF ISNULL(IS_ROLEMEMBER(N'TA', @cleanUsername), 0) = 1 AND @sqlRole <> N'TA'
+                BEGIN SET @ddl = N'ALTER ROLE [TA] DROP MEMBER ' + @qUser + N';'; EXEC sp_executesql @ddl; END
+            IF ISNULL(IS_ROLEMEMBER(N'Student', @cleanUsername), 0) = 1 AND @sqlRole <> N'Student'
+                BEGIN SET @ddl = N'ALTER ROLE [Student] DROP MEMBER ' + @qUser + N';'; EXEC sp_executesql @ddl; END
+            IF ISNULL(IS_ROLEMEMBER(N'GuestRole', @cleanUsername), 0) = 1 AND @sqlRole <> N'GuestRole'
+                BEGIN SET @ddl = N'ALTER ROLE [GuestRole] DROP MEMBER ' + @qUser + N';'; EXEC sp_executesql @ddl; END
+
+            IF ISNULL(IS_ROLEMEMBER(@sqlRole, @cleanUsername), 0) = 0
+            BEGIN
+                SET @ddl = N'ALTER ROLE ' + @qRole + N' ADD MEMBER ' + @qUser + N';';
+                EXEC sp_executesql @ddl;
+            END
+        END TRY
+        BEGIN CATCH
+            IF DATABASE_PRINCIPAL_ID(@cleanUsername) IS NOT NULL
+            BEGIN
+                BEGIN TRY
+                    SET @ddl = N'DROP USER ' + QUOTENAME(@cleanUsername) + N';';
+                    EXEC sp_executesql @ddl;
+                END TRY
+                BEGIN CATCH
+                END CATCH
+            END
+            IF SUSER_ID(@cleanUsername) IS NOT NULL AND @@TRANCOUNT = 0
+            BEGIN
+                BEGIN TRY
+                    SET @ddl = N'DROP LOGIN ' + QUOTENAME(@cleanUsername) + N';';
+                    EXEC sp_executesql @ddl;
+                END TRY
+                BEGIN CATCH
+                END CATCH
+            END
+            DELETE FROM tbl.USERS WHERE Username = @cleanUsername;
+            THROW;
+        END CATCH
+    END
 END;
 GO
 
@@ -1351,6 +1449,29 @@ BEGIN
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
         THROW;
     END CATCH
+
+    DECLARE @qDelUser NVARCHAR(128) = QUOTENAME(@canonicalUsername);
+    DECLARE @dropSql  NVARCHAR(MAX);
+
+    IF DATABASE_PRINCIPAL_ID(@canonicalUsername) IS NOT NULL
+       AND HAS_PERMS_BY_NAME(NULL, 'DATABASE', 'ALTER ANY USER') = 1
+    BEGIN
+        SET @dropSql = N'DROP USER ' + @qDelUser + N';';
+        EXEC sp_executesql @dropSql;
+    END
+
+    IF SUSER_ID(@canonicalUsername) IS NOT NULL
+       AND @@TRANCOUNT = 0
+       AND HAS_PERMS_BY_NAME(NULL, NULL, 'ALTER ANY LOGIN') = 1
+    BEGIN
+        BEGIN TRY
+            SET @dropSql = N'DROP LOGIN ' + @qDelUser + N';';
+            EXEC sp_executesql @dropSql;
+        END TRY
+        BEGIN CATCH
+            /* Ignore if the login currently holds an active external connection. */
+        END CATCH
+    END
 END;
 GO
 
@@ -1465,6 +1586,29 @@ BEGIN
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
         THROW;
     END CATCH
+
+    DECLARE @qDelUser NVARCHAR(128) = QUOTENAME(@canonicalUsername);
+    DECLARE @dropSql  NVARCHAR(MAX);
+
+    IF DATABASE_PRINCIPAL_ID(@canonicalUsername) IS NOT NULL
+       AND HAS_PERMS_BY_NAME(NULL, 'DATABASE', 'ALTER ANY USER') = 1
+    BEGIN
+        SET @dropSql = N'DROP USER ' + @qDelUser + N';';
+        EXEC sp_executesql @dropSql;
+    END
+
+    IF SUSER_ID(@canonicalUsername) IS NOT NULL
+       AND @@TRANCOUNT = 0
+       AND HAS_PERMS_BY_NAME(NULL, NULL, 'ALTER ANY LOGIN') = 1
+    BEGIN
+        BEGIN TRY
+            SET @dropSql = N'DROP LOGIN ' + @qDelUser + N';';
+            EXEC sp_executesql @dropSql;
+        END TRY
+        BEGIN CATCH
+            /* Ignore if the login currently holds an active external connection. */
+        END CATCH
+    END
 END;
 GO
 
@@ -1751,6 +1895,29 @@ BEGIN
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
         THROW;
     END CATCH
+
+    DECLARE @qDelUser NVARCHAR(128) = QUOTENAME(@canonicalUsername);
+    DECLARE @dropSql  NVARCHAR(MAX);
+
+    IF DATABASE_PRINCIPAL_ID(@canonicalUsername) IS NOT NULL
+       AND HAS_PERMS_BY_NAME(NULL, 'DATABASE', 'ALTER ANY USER') = 1
+    BEGIN
+        SET @dropSql = N'DROP USER ' + @qDelUser + N';';
+        EXEC sp_executesql @dropSql;
+    END
+
+    IF SUSER_ID(@canonicalUsername) IS NOT NULL
+       AND @@TRANCOUNT = 0
+       AND HAS_PERMS_BY_NAME(NULL, NULL, 'ALTER ANY LOGIN') = 1
+    BEGIN
+        BEGIN TRY
+            SET @dropSql = N'DROP LOGIN ' + @qDelUser + N';';
+            EXEC sp_executesql @dropSql;
+        END TRY
+        BEGIN CATCH
+            /* Ignore if the login currently holds an active external connection. */
+        END CATCH
+    END
 END;
 GO
 
@@ -1773,6 +1940,110 @@ BEGIN
     SELECT CourseID, CourseName, PublicInfo
     FROM rpt.vw_CoursePublic
     ORDER BY CourseName;
+END;
+GO
+
+/* ---------------------------------------------------------------------------
+   Admin: remove an application account from tbl.USERS.
+   Unlinks nullable references (student, instructor, grades, attendance,
+   reviewer/assigner) and deletes dependent user-owned rows (TA_COURSE,
+   RoleRequests) so FK constraints never block removal while preserving
+   academic records.  Blocks removing the caller's own active account.
+   NOTE: a DBA must drop any corresponding SQL Server login / database user
+   separately if one was provisioned.
+   --------------------------------------------------------------------------- */
+CREATE OR ALTER PROCEDURE sec.usp_DeleteUser
+    @TargetUsername NVARCHAR(50)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF ISNULL(sec.fn_CurrentRole(), N'') <> N'Admin'
+       OR ISNULL(sec.fn_CurrentClearance(), 0) < 4
+        THROW 50185, 'Access denied: only an Admin with clearance 4 can remove users.', 1;
+
+    IF @TargetUsername IS NULL OR LEN(LTRIM(RTRIM(@TargetUsername))) = 0
+        THROW 50186, 'Target username is required.', 1;
+
+    IF LOWER(LTRIM(RTRIM(@TargetUsername))) = LOWER(USER_NAME())
+        THROW 50187, 'You cannot remove your own account.', 1;
+
+    IF NOT EXISTS (SELECT 1 FROM tbl.USERS WHERE Username = @TargetUsername)
+        THROW 50188, 'Application user not found.', 1;
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        DECLARE @canonicalUsername NVARCHAR(50);
+        SELECT @canonicalUsername = Username
+        FROM tbl.USERS WITH (UPDLOCK, HOLDLOCK)
+        WHERE Username = @TargetUsername;
+
+        IF @canonicalUsername IS NULL
+            THROW 50188, 'Application user not found.', 1;
+
+        UPDATE tbl.STUDENT
+           SET UserName = NULL
+         WHERE UserName = @canonicalUsername;
+
+        UPDATE tbl.INSTRUCTOR
+           SET UserName = NULL
+         WHERE UserName = @canonicalUsername;
+
+        UPDATE tbl.GRADES
+           SET EnteredBy = NULL
+         WHERE EnteredBy = @canonicalUsername;
+
+        UPDATE tbl.ATTENDANCE
+           SET RecordedBy = NULL
+         WHERE RecordedBy = @canonicalUsername;
+
+        UPDATE tbl.TA_COURSE
+           SET AssignedBy = NULL
+         WHERE AssignedBy = @canonicalUsername;
+
+        DELETE FROM tbl.TA_COURSE
+         WHERE Username = @canonicalUsername;
+
+        UPDATE tbl.RoleRequests
+           SET ReviewedBy = NULL
+         WHERE ReviewedBy = @canonicalUsername;
+
+        DELETE FROM tbl.RoleRequests
+         WHERE Username = @canonicalUsername;
+
+        DELETE FROM tbl.USERS
+         WHERE Username = @canonicalUsername;
+
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+
+    DECLARE @qDelUser NVARCHAR(128) = QUOTENAME(@canonicalUsername);
+    DECLARE @dropSql  NVARCHAR(MAX);
+
+    IF DATABASE_PRINCIPAL_ID(@canonicalUsername) IS NOT NULL
+       AND HAS_PERMS_BY_NAME(NULL, 'DATABASE', 'ALTER ANY USER') = 1
+    BEGIN
+        SET @dropSql = N'DROP USER ' + @qDelUser + N';';
+        EXEC sp_executesql @dropSql;
+    END
+
+    IF SUSER_ID(@canonicalUsername) IS NOT NULL
+       AND @@TRANCOUNT = 0
+       AND HAS_PERMS_BY_NAME(NULL, NULL, 'ALTER ANY LOGIN') = 1
+    BEGIN
+        BEGIN TRY
+            SET @dropSql = N'DROP LOGIN ' + @qDelUser + N';';
+            EXEC sp_executesql @dropSql;
+        END TRY
+        BEGIN CATCH
+            /* Ignore if the login currently holds an active external connection. */
+        END CATCH
+    END
 END;
 GO
 
@@ -1988,6 +2259,8 @@ IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'srms_admin')
     CREATE LOGIN srms_admin
         WITH PASSWORD = N'Admin#123', CHECK_POLICY = OFF, CHECK_EXPIRATION = OFF;
 GO
+GRANT ALTER ANY LOGIN TO srms_admin WITH GRANT OPTION;
+GO
 IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'srms_instructor')
     CREATE LOGIN srms_instructor
         WITH PASSWORD = N'Instr#123', CHECK_POLICY = OFF, CHECK_EXPIRATION = OFF;
@@ -2126,6 +2399,7 @@ GRANT SELECT  ON SCHEMA::rpt TO Admin;
    database-wide ALTER ANY ROLE.  In a production system the membership change
    would instead be performed by a dedicated provisioning account. */
 GRANT ALTER ANY ROLE TO Admin;
+GRANT ALTER ANY USER TO Admin;
 GO
 
 /* Instructor */
