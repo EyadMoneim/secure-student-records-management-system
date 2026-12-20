@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 
 from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.auth.dependencies import SessionExpiredError, clear_session_cookie
@@ -32,6 +33,17 @@ def create_app() -> FastAPI:
             response.headers["Cache-Control"] = "no-store"
             response.headers["Pragma"] = "no-cache"
         return response
+
+    # Registered after no_store_api_cache so CORSMiddleware is the outermost
+    # HTTP wrapper: it handles OPTIONS preflights and ensures CORS headers are
+    # attached to both normal responses and 401/403/4xx/5xx error responses.
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=sorted(settings.allowed_origins_set),
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "Accept", "X-CSRF-Token"],
+    )
 
     @application.exception_handler(SessionExpiredError)
     async def handle_session_expired(

@@ -66,7 +66,7 @@ def login(
         key=settings.srms_session_cookie_name,
         value=record.session_id,
         httponly=True,
-        samesite="lax",
+        samesite=settings.srms_cookie_samesite,
         secure=settings.srms_cookie_secure,
         path="/",
         max_age=settings.srms_session_absolute_hours * 3600,

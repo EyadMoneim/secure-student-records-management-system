@@ -53,15 +53,29 @@ function extractErrorDetail(data: unknown, status: number): string {
   return `Request failed with HTTP ${status}.`;
 }
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "")
+  .trim()
+  .replace(/\/+$/, "");
+
 /**
- * Shared same-origin fetch wrapper for /api/* calls through the Vite proxy.
- * Never hardcodes the backend URL or stores SQL credentials.
+ * Resolve an API path against VITE_API_BASE_URL when configured (e.g., Vercel
+ * production), or preserve the relative /api/* path for the local Vite proxy.
+ */
+export function buildApiUrl(path: string): string {
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  return API_BASE_URL ? `${API_BASE_URL}${normalizedPath}` : normalizedPath;
+}
+
+/**
+ * Shared fetch wrapper for /api/* calls (relative via Vite proxy locally, or
+ * direct to VITE_API_BASE_URL in production). Never stores SQL credentials.
  */
 export async function apiRequest<T>(
   path: string,
   options: ApiRequestOptions = {}
 ): Promise<T> {
   const { method = "GET", body, csrfToken, signal } = options;
+  const url = buildApiUrl(path);
   const headers: Record<string, string> = {
     Accept: "application/json",
   };
@@ -76,7 +90,7 @@ export async function apiRequest<T>(
 
   let response: Response;
   try {
-    response = await fetch(path, {
+    response = await fetch(url, {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -121,12 +135,12 @@ export async function apiRequest<T>(
 }
 
 /**
- * Calls the FastAPI health endpoint via the same-origin Vite /api proxy.
- * Preserved from Phase 1.
+ * Calls the FastAPI health endpoint (relative via Vite proxy locally, or
+ * direct to VITE_API_BASE_URL in production).
  */
 export async function fetchHealth(signal?: AbortSignal): Promise<HealthCheckResult> {
   try {
-    const response = await fetch("/api/health", {
+    const response = await fetch(buildApiUrl("/api/health"), {
       method: "GET",
       headers: {
         Accept: "application/json",

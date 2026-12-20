@@ -23,7 +23,7 @@ def clear_session_cookie(response: Response) -> None:
         key=settings.srms_session_cookie_name,
         path="/",
         httponly=True,
-        samesite="lax",
+        samesite=settings.srms_cookie_samesite,
         secure=settings.srms_cookie_secure,
     )
 

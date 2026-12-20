@@ -9,10 +9,12 @@ import datetime
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 import pyodbc
 import pytest
 
 from app.auth.session_store import InMemorySessionStore, session_store
+from app.config import DEFAULT_ENV_FILE, Settings, settings
 from app.db.connection import build_connection_string, escape_odbc_value
 from app.db.errors import (
     AccessDeniedError,
@@ -28,10 +30,18 @@ from app.schemas.admin import DBA_PROVISIONING_WARNING, GUEST_PROMOTION_WARNING
 from app.utils.formatting import build_grade_buckets, percent, split_course_name
 
 ALLOWED_ORIGIN = "http://127.0.0.1:5173"
+VERCEL_ORIGIN = "https://srms-pink.vercel.app"
 
 
 @pytest.fixture()
-def client() -> TestClient:
+def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    monkeypatch.setattr(settings, "srms_cookie_secure", False)
+    monkeypatch.setattr(settings, "srms_cookie_samesite", "lax")
+    monkeypatch.setattr(
+        settings,
+        "srms_allowed_origins",
+        "http://127.0.0.1:5173,http://localhost:5173",
+    )
     session_store.clear()
     app = create_app()
     with TestClient(app) as test_client:
@@ -417,3 +427,142 @@ def test_helpers_and_unpublished_grade_defense_in_depth() -> None:
         [[{"StudentID": 1001, "Present": True}, {"StudentID": 1002, "Present": False}]],
     )
     assert len(trend) == 1 and trend[0].attendanceRate == 50
+
+
+# ---------------------------------------------------------------------------
+# 7. CORS allowlist, cookie security validation, and .env path resolution
+# ---------------------------------------------------------------------------
+def test_settings_cookie_security_validation_and_env_path() -> None:
+    # Absolute backend/.env resolution independent of shell CWD
+    assert DEFAULT_ENV_FILE.is_absolute()
+    assert DEFAULT_ENV_FILE.name == ".env"
+    assert DEFAULT_ENV_FILE.parent.name == "backend"
+
+    # SameSite=None without Secure=True must be rejected
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            srms_cookie_secure=False,
+            srms_cookie_samesite="none",
+        )
+
+    # SameSite=None with Secure=True is accepted and case-normalized
+    valid_cross_site = Settings(
+        _env_file=None,
+        srms_cookie_secure=True,
+        srms_cookie_samesite="NONE",
+        srms_allowed_origins=f"{VERCEL_ORIGIN}/, *, https://*.vercel.app, http://127.0.0.1:5173",
+    )
+    assert valid_cross_site.srms_cookie_samesite == "none"
+    assert valid_cross_site.srms_cookie_secure is True
+    # Wildcards are rejected; trailing slashes are normalized away
+    assert valid_cross_site.allowed_origins_set == {
+        VERCEL_ORIGIN,
+        "http://127.0.0.1:5173",
+    }
+
+
+def test_cors_allowed_and_disallowed_origins_and_cross_site_cookies(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "srms_cookie_secure", True)
+    monkeypatch.setattr(settings, "srms_cookie_samesite", "none")
+    monkeypatch.setattr(
+        settings,
+        "srms_allowed_origins",
+        f"{VERCEL_ORIGIN},http://127.0.0.1:5173,http://localhost:5173",
+    )
+    session_store.clear()
+    app = create_app()
+
+    try:
+        with TestClient(app, base_url="https://testserver") as https_client:
+            # Preflight for allowed Vercel production origin succeeds
+            preflight_ok = https_client.options(
+                "/api/auth/login",
+                headers={
+                    "Origin": VERCEL_ORIGIN,
+                    "Access-Control-Request-Method": "POST",
+                    "Access-Control-Request-Headers": "content-type, x-csrf-token",
+                },
+            )
+            assert preflight_ok.status_code == 200
+            assert preflight_ok.headers.get("access-control-allow-origin") == VERCEL_ORIGIN
+            assert preflight_ok.headers.get("access-control-allow-credentials") == "true"
+
+            # Preflight for disallowed origin is rejected with no ACAO header
+            preflight_bad = https_client.options(
+                "/api/auth/login",
+                headers={
+                    "Origin": "https://evil.example",
+                    "Access-Control-Request-Method": "POST",
+                    "Access-Control-Request-Headers": "content-type",
+                },
+            )
+            assert preflight_bad.status_code == 400
+            assert "access-control-allow-origin" not in preflight_bad.headers
+
+            # Normal and 401 error responses include CORS headers only for allowed origins
+            r_health_ok = https_client.get("/api/health", headers={"Origin": VERCEL_ORIGIN})
+            assert r_health_ok.status_code == 200
+            assert r_health_ok.headers.get("access-control-allow-origin") == VERCEL_ORIGIN
+            assert r_health_ok.headers.get("access-control-allow-credentials") == "true"
+
+            r_health_bad = https_client.get(
+                "/api/health", headers={"Origin": "https://evil.example"}
+            )
+            assert r_health_bad.status_code == 200
+            assert "access-control-allow-origin" not in r_health_bad.headers
+
+            r_me_unauth = https_client.get("/api/auth/me", headers={"Origin": VERCEL_ORIGIN})
+            assert r_me_unauth.status_code == 401
+            assert r_me_unauth.headers.get("access-control-allow-origin") == VERCEL_ORIGIN
+            assert r_me_unauth.headers.get("access-control-allow-credentials") == "true"
+
+            # Disallowed origin is still rejected by verify_login_origin
+            r_login_bad_origin = https_client.post(
+                "/api/auth/login",
+                json={"username": "u", "password": "p"},
+                headers={"Origin": "https://evil.example"},
+            )
+            assert r_login_bad_origin.status_code == 403
+
+            # Login from Vercel origin sets HttpOnly + Secure + SameSite=none cookie
+            with patch(
+                "app.routes.auth.authenticate_user",
+                return_value={"username": "srms_guest", "role": "Guest", "clearance": 1},
+            ):
+                r_login = https_client.post(
+                    "/api/auth/login",
+                    json={"username": "srms_guest", "password": "synthetic_test_secret"},
+                    headers={"Origin": VERCEL_ORIGIN},
+                )
+            assert r_login.status_code == 200
+            assert r_login.headers.get("access-control-allow-origin") == VERCEL_ORIGIN
+            set_cookie = r_login.headers.get("set-cookie", "").lower()
+            assert "httponly" in set_cookie
+            assert "secure" in set_cookie
+            assert "samesite=none" in set_cookie
+            csrf_token = r_login.json()["csrfToken"]
+
+            # Session cookie is sent back over HTTPS on /api/auth/me
+            with patch(
+                "app.routes.auth.query_sanctioned_view",
+                return_value=[{"Username": "srms_guest", "Role": "Guest", "ClearanceLevel": 1}],
+            ):
+                r_me = https_client.get("/api/auth/me", headers={"Origin": VERCEL_ORIGIN})
+            assert r_me.status_code == 200
+            assert r_me.json()["username"] == "srms_guest"
+
+            # Logout clears cookie with matching HttpOnly + Secure + SameSite=none attributes
+            r_logout = https_client.post(
+                "/api/auth/logout",
+                headers={"Origin": VERCEL_ORIGIN, "X-CSRF-Token": csrf_token},
+            )
+            assert r_logout.status_code == 200
+            clear_cookie = r_logout.headers.get("set-cookie", "").lower()
+            assert "httponly" in clear_cookie
+            assert "secure" in clear_cookie
+            assert "samesite=none" in clear_cookie
+    finally:
+        session_store.clear()
