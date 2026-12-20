@@ -1,0 +1,346 @@
+/* ==========================================================================
+   SRMS Global Design Tokens — Neutral Monochrome Foundation + Preserved Semantic Colors
+   Controlled globally via html[data-theme="light" | "dark"]
+   ========================================================================== */
+
+:root,
+[data-theme="light"] {
+  /* ------------------------------------------------------------------------
+     A. FOUNDATION PALETTE — Neutral Black, White & Grayscale (Light Mode)
+     ------------------------------------------------------------------------ */
+  --srms-bg: #ffffff;
+  --srms-surface: #ffffff;
+  --srms-surface-subtle: #f7f7f7;
+  --srms-surface-tertiary: #f0f0f0;
+  --srms-sidebar: #f7f7f7;
+  --srms-ink: #111111;
+  --srms-ink-soft: #4a4a4a;
+  --srms-muted: #666666;
+  --srms-subtle-text: #888888;
+  --srms-border: #e5e5e5;
+  --srms-border-strong: #d4d4d4;
+  --srms-border-subtle: #f0f0f0;
+  --srms-row-hover: #f7f7f7;
+  --srms-hover-wash: rgba(0, 0, 0, 0.045);
+  --srms-focus-ring: rgba(17, 17, 17, 0.16);
+  --srms-backdrop: rgba(0, 0, 0, 0.48);
+  --srms-backdrop-light: rgba(0, 0, 0, 0.36);
+
+  /* Interactive Primary / Active Foundation Controls */
+  --srms-btn-bg: #171717;
+  --srms-btn-bg-hover: #2b2b2b;
+  --srms-btn-ink: #ffffff;
+  --srms-nav-active-bg: #171717;
+  --srms-nav-active-ink: #ffffff;
+  --srms-selection-bg: #111111;
+  --srms-selection-ink: #ffffff;
+  --srms-brand-bg: #111111;
+  accent-color: #171717;
+  --srms-brand-ink: #ffffff;
+  --srms-accent: #171717;
+  --srms-accent-soft: #f0f0f0;
+  --srms-accent-ink: #111111;
+
+  /* Signature Near-Black KPI Strip & Neutral Card Chips */
+  --srms-dark: #141414;
+  --srms-dark-soft: #242424;
+  --srms-kpi-bg: #141414;
+  --srms-kpi-border: #262626;
+  --srms-chip-glass: #ffffff;
+  --srms-icon-chip-bg: #f0f0f0;
+
+  /* Skeleton Loaders (Neutral Grayscale) */
+  --srms-skeleton-bg: #efefef;
+  --srms-skeleton-shimmer: rgba(255, 255, 255, 0.7);
+
+  /* ------------------------------------------------------------------------
+     B. SEMANTIC, CATEGORY, ROLE & IDENTITY COLORS (Preserved Hue & Meaning)
+     ------------------------------------------------------------------------ */
+  /* Course Category Identities */
+  --color-course-database: #2bb68e;
+  --color-course-database-bg: #e7f8f3;
+  --color-course-database-ink: #0f5f49;
+  --color-course-database-border: rgba(43, 182, 142, 0.34);
+
+  --color-course-cryptography: #7c75e6;
+  --color-course-cryptography-bg: #f0effa;
+  --color-course-cryptography-ink: #3c3863;
+  --color-course-cryptography-border: rgba(124, 117, 230, 0.34);
+
+  --color-course-mathematics: #e6a13c;
+  --color-course-mathematics-bg: #fff6e6;
+  --color-course-mathematics-ink: #7a5112;
+  --color-course-mathematics-border: rgba(230, 161, 60, 0.38);
+
+  /* Semantic Surface Accents (Neutral Surfaces + Semantic Accent Tokens) */
+  --srms-mint: #f7f7f7;
+  --srms-mint-hover: #f0f0f0;
+  --srms-mint-ink: #0f5f49;
+  --srms-mint-note: #1f6b55;
+  --srms-mint-border: var(--color-course-database-border);
+
+  --srms-lavender: #f7f7f7;
+  --srms-lavender-hover: #f0f0f0;
+  --srms-lavender-ink: #3c3863;
+  --srms-lavender-border: var(--color-course-cryptography-border);
+
+  --srms-periwinkle: #f0f0f0;
+  --srms-periwinkle-ink: #111111;
+  --srms-periwinkle-sub: #666666;
+
+  --srms-cream: #f7f7f7;
+  --srms-cream-hover: #f0f0f0;
+  --srms-cream-ink: #7a5112;
+  --srms-cream-note: #825d24;
+  --srms-cream-border: var(--color-course-mathematics-border);
+
+  /* Semantic Status Colors (Attendance Present/Absent, Alerts, Approvals) */
+  --srms-success: #0e6b4c;
+  --srms-success-bg: #e2f7ef;
+  --srms-success-border: #b6ebd7;
+  --srms-warning: #8c5a0d;
+  --srms-warning-bg: #fff3db;
+  --srms-warning-border: #f3d79d;
+  --srms-danger: #a6263e;
+  --srms-danger-bg: #feecef;
+  --srms-danger-border: #f8c4ce;
+
+  /* Chart & Role Visualization Colors */
+  --srms-chart-dark: #111111;
+  --srms-chart-mint: #2bb68e;
+  --srms-chart-indigo: #7c75e6;
+  --srms-chart-amber: #e6a13c;
+  --srms-chart-coral: #e3657c;
+  --srms-chart-track: #e5e5e5;
+
+  /* Developer Identity Tokens */
+  --color-developer-lead: #7c75e6;
+  --color-developer-lead-rgb: 124, 117, 230;
+  --color-developer-mentor: #b5893d;
+  --color-developer-mentor-rgb: 181, 137, 61;
+
+  /* Typography System (Global) */
+  --font-heading: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-body: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: var(--font-body);
+  --font-serif: var(--font-heading);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Geometry & Subtle Neutral Elevation */
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.04);
+  --shadow-card-hover: 0 8px 22px rgba(0, 0, 0, 0.07);
+  --shadow-dark-card: 0 10px 26px rgba(0, 0, 0, 0.14);
+  --shadow-modal: 0 20px 54px rgba(0, 0, 0, 0.2);
+
+  /* Layout Metrics */
+  --sidebar-width: 256px;
+
+  /* Standard Semantic Theme Aliases */
+  --color-background: var(--srms-bg);
+  --color-surface: var(--srms-surface);
+  --color-surface-secondary: var(--srms-surface-subtle);
+  --color-surface-tertiary: var(--srms-surface-tertiary);
+  --color-text-primary: var(--srms-ink);
+  --color-text-secondary: var(--srms-muted);
+  --color-text-muted: var(--srms-subtle-text);
+  --color-border: var(--srms-border);
+  --color-border-strong: var(--srms-border-strong);
+  --color-accent: var(--srms-accent);
+  --color-sidebar: var(--srms-sidebar);
+  --color-card-shadow: var(--shadow-card);
+  --color-success: var(--srms-success);
+  --color-error: var(--srms-danger);
+  --color-warning: var(--srms-warning);
+
+  /* Legacy Aliases */
+  --color-bg: var(--srms-bg);
+  --color-panel: var(--srms-surface);
+  --color-line: var(--srms-border);
+  --color-navy: var(--srms-dark);
+  --color-navy-soft: var(--srms-dark-soft);
+  --color-primary: var(--srms-btn-bg);
+  --color-primary-hover: var(--srms-btn-bg-hover);
+  --color-gold: var(--color-course-mathematics);
+  --color-gold-soft: var(--color-course-mathematics-bg);
+  --color-blush: var(--color-course-cryptography-bg);
+  --color-text: var(--srms-ink);
+  --color-muted: var(--srms-muted);
+  --color-success-bg: var(--srms-success-bg);
+  --color-danger: var(--srms-danger);
+  --color-danger-bg: var(--srms-danger-bg);
+}
+
+/* ==========================================================================
+   Dark Mode — Neutral Charcoal Foundation + Preserved Semantic & Identity Colors
+   ========================================================================== */
+[data-theme="dark"] {
+  /* A. FOUNDATION PALETTE — Near-Black & Neutral Charcoal */
+  --srms-bg: #0d0d0d;
+  --srms-surface: #141414;
+  --srms-surface-subtle: #1b1b1b;
+  --srms-surface-tertiary: #242424;
+  --srms-sidebar: #111111;
+  --srms-ink: #ffffff;
+  --srms-ink-soft: #d4d4d4;
+  --srms-muted: #b3b3b3;
+  --srms-subtle-text: #858585;
+  --srms-border: #292929;
+  --srms-border-strong: #383838;
+  --srms-border-subtle: #222222;
+  --srms-row-hover: #1b1b1b;
+  --srms-hover-wash: rgba(255, 255, 255, 0.06);
+  --srms-focus-ring: rgba(255, 255, 255, 0.22);
+  --srms-backdrop: rgba(0, 0, 0, 0.72);
+  --srms-backdrop-light: rgba(0, 0, 0, 0.62);
+
+  /* Interactive Primary / Active Foundation Controls */
+  --srms-btn-bg: #f2f2f2;
+  --srms-btn-bg-hover: #ffffff;
+  --srms-btn-ink: #111111;
+  --srms-nav-active-bg: #f2f2f2;
+  --srms-nav-active-ink: #111111;
+  --srms-selection-bg: #ffffff;
+  --srms-selection-ink: #111111;
+  --srms-brand-bg: #f2f2f2;
+  accent-color: #f2f2f2;
+  --srms-brand-ink: #111111;
+  --srms-accent: #f2f2f2;
+  --srms-accent-soft: #242424;
+  --srms-accent-ink: #ffffff;
+
+  /* Signature KPI Strip & Neutral Charcoal Chips */
+  --srms-dark: #141414;
+  --srms-dark-soft: #1b1b1b;
+  --srms-kpi-bg: #141414;
+  --srms-kpi-border: #292929;
+  --srms-chip-glass: #242424;
+  --srms-icon-chip-bg: #242424;
+
+  /* Skeleton Loaders */
+  --srms-skeleton-bg: #1f1f1f;
+  --srms-skeleton-shimmer: rgba(255, 255, 255, 0.06);
+
+  /* B. SEMANTIC, CATEGORY, ROLE & IDENTITY COLORS (Preserved Hues, Dark-Accessible Contrast) */
+  /* Course Category Identities (Neutral Card Surface + Original Hue Accent) */
+  --color-course-database: #34c99d;
+  --color-course-database-bg: rgba(43, 182, 142, 0.14);
+  --color-course-database-ink: #6ee7c0;
+  --color-course-database-border: rgba(52, 201, 157, 0.34);
+
+  --color-course-cryptography: #918af0;
+  --color-course-cryptography-bg: rgba(124, 117, 230, 0.16);
+  --color-course-cryptography-ink: #c7c3fc;
+  --color-course-cryptography-border: rgba(145, 138, 240, 0.34);
+
+  --color-course-mathematics: #ebb052;
+  --color-course-mathematics-bg: rgba(230, 161, 60, 0.14);
+  --color-course-mathematics-ink: #f6ce85;
+  --color-course-mathematics-border: rgba(235, 176, 82, 0.34);
+
+  /* Neutral Surfaces + Preserved Semantic Accent Tokens */
+  --srms-mint: #1b1b1b;
+  --srms-mint-hover: #242424;
+  --srms-mint-ink: var(--color-course-database-ink);
+  --srms-mint-note: #a3d9c7;
+  --srms-mint-border: var(--color-course-database-border);
+
+  --srms-lavender: #1b1b1b;
+  --srms-lavender-hover: #242424;
+  --srms-lavender-ink: var(--color-course-cryptography-ink);
+  --srms-lavender-border: var(--color-course-cryptography-border);
+
+  --srms-periwinkle: #1b1b1b;
+  --srms-periwinkle-ink: #ffffff;
+  --srms-periwinkle-sub: #b3b3b3;
+
+  --srms-cream: #1b1b1b;
+  --srms-cream-hover: #242424;
+  --srms-cream-ink: var(--color-course-mathematics-ink);
+  --srms-cream-note: #dfc697;
+  --srms-cream-border: var(--color-course-mathematics-border);
+
+  /* Semantic Status Colors (Dark-Calibrated High Contrast) */
+  --srms-success: #5cd6ac;
+  --srms-success-bg: rgba(43, 182, 142, 0.14);
+  --srms-success-border: rgba(92, 214, 172, 0.32);
+  --srms-warning: #f0c06d;
+  --srms-warning-bg: rgba(230, 161, 60, 0.14);
+  --srms-warning-border: rgba(240, 192, 109, 0.32);
+  --srms-danger: #f58a9c;
+  --srms-danger-bg: rgba(227, 101, 124, 0.14);
+  --srms-danger-border: rgba(245, 138, 156, 0.32);
+
+  /* Chart & Role Visualization Colors (Preserved Semantic Series) */
+  --srms-chart-dark: #f2f2f2;
+  --srms-chart-mint: #34c99d;
+  --srms-chart-indigo: #918af0;
+  --srms-chart-amber: #ebb052;
+  --srms-chart-coral: #ee7a90;
+  --srms-chart-track: #292929;
+
+  /* Developer Identity Tokens */
+  --color-developer-lead: #918af0;
+  --color-developer-lead-rgb: 145, 138, 240;
+  --color-developer-mentor: #d4a65a;
+  --color-developer-mentor-rgb: 212, 166, 90;
+
+  /* Subtle Neutral Shadows */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.18);
+  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.18);
+  --shadow-card-hover: 0 8px 22px rgba(0, 0, 0, 0.28);
+  --shadow-dark-card: 0 10px 26px rgba(0, 0, 0, 0.32);
+  --shadow-modal: 0 20px 54px rgba(0, 0, 0, 0.56);
+}
+
+/* Smooth Theme Switch Transitions (Transient Only — No Layout Shift, No Load Flash) */
+html[data-theme-transition="true"] body,
+html[data-theme-transition="true"] .app-shell,
+html[data-theme-transition="true"] .sidebar,
+html[data-theme-transition="true"] .shell-body,
+html[data-theme-transition="true"] .status-card,
+html[data-theme-transition="true"] .stat-card,
+html[data-theme-transition="true"] .feature-card,
+html[data-theme-transition="true"] .course-bento-card,
+html[data-theme-transition="true"] .dark-kpi-strip,
+html[data-theme-transition="true"] .topbar-user,
+html[data-theme-transition="true"] .theme-toggle,
+html[data-theme-transition="true"] .srms-login-page,
+html[data-theme-transition="true"] .srms-login-shell,
+html[data-theme-transition="true"] .srms-login-stage,
+html[data-theme-transition="true"] .srms-login-panel,
+html[data-theme-transition="true"] .srms-dev-stage,
+html[data-theme-transition="true"] .srms-dev-profile__identity,
+html[data-theme-transition="true"] .srms-dev-profile__orbit-card,
+html[data-theme-transition="true"] .srms-dev-graph__canvas,
+html[data-theme-transition="true"] .srms-dev-dock {
+  transition:
+    background-color 200ms ease,
+    color 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme-transition="true"] * {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Text Selection — Black in Light Mode, White in Dark Mode */
+::selection {
+  background-color: var(--srms-selection-bg);
+  color: var(--srms-selection-ink);
+}
+
+::-moz-selection {
+  background-color: var(--srms-selection-bg);
+  color: var(--srms-selection-ink);
+}

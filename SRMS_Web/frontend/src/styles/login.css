@@ -1,0 +1,700 @@
+/* ==========================================================================
+   SRMS Interactive Login Page — Unified Light & Dark Theme + Character Animations
+   Scoped exclusively to the login page; responds to html[data-theme].
+   ========================================================================== */
+
+.srms-login-page {
+  /* Light Mode Defaults (SRMS White + Soft Lavender Stage) */
+  --login-bg: #f5f5f8;
+  --login-shell-bg: #ffffff;
+  --login-shell-border: #e8e7ee;
+  --login-shell-shadow: 0 20px 52px rgba(25, 25, 35, 0.075);
+  --login-stage-bg: #f4f3fa;
+  --login-stage-border: #ecebf4;
+  --login-panel-bg: #ffffff;
+  --login-panel-border: #e8e7ee;
+  --login-heading: #191923;
+  --login-subtitle: #6f7080;
+  --login-label: #20202a;
+  --login-icon: #7d7e8f;
+  --login-icon-focus: #191923;
+  --login-input-bg: #ffffff;
+  --login-input-bg-focus: #ffffff;
+  --login-input-border: #dcdbe6;
+  --login-input-border-hover: #bdbbd0;
+  --login-input-border-focus: #7c75e6;
+  --login-input-text: #191923;
+  --login-input-placeholder: #9090a2;
+  --login-input-shadow-focus: 0 0 0 3px rgba(124, 117, 230, 0.16);
+  --login-autofill-bg: #ffffff;
+  --login-vis-hover-bg: rgba(25, 25, 35, 0.06);
+  --login-vis-hover-color: #191923;
+  --login-error-bg: #feecef;
+  --login-error-border: #f8c4ce;
+  --login-error-text: #a6263e;
+  --login-submit-bg: #191923;
+  --login-submit-bg-hover: #2a2a3b;
+  --login-submit-bg-active: #14141c;
+  --login-submit-text: #ffffff;
+  --login-submit-shadow: 0 8px 22px rgba(25, 25, 35, 0.16);
+  --login-spinner-track: rgba(255, 255, 255, 0.25);
+  --login-spinner-head: #ffffff;
+
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+  background-color: var(--login-bg);
+  color: var(--login-input-text);
+  font-family: var(--font-body);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(16px, 3vw, 40px);
+  overflow-x: hidden;
+}
+
+/* Dark Mode Calibration — Neutral Black, Charcoal & Grayscale (Matches Main App) */
+[data-theme="dark"] .srms-login-page {
+  --login-bg: var(--srms-bg);
+  --login-shell-bg: var(--srms-surface);
+  --login-shell-border: var(--srms-border);
+  --login-shell-shadow: 0 24px 60px rgba(0, 0, 0, 0.56);
+  --login-stage-bg: var(--srms-sidebar);
+  --login-stage-border: var(--srms-border-subtle);
+  --login-panel-bg: var(--srms-surface-subtle);
+  --login-panel-border: var(--srms-border);
+  --login-heading: var(--srms-ink);
+  --login-subtitle: var(--srms-muted);
+  --login-label: var(--srms-ink-soft);
+  --login-icon: var(--srms-subtle-text);
+  --login-icon-focus: var(--srms-ink);
+  --login-input-bg: var(--srms-surface);
+  --login-input-bg-focus: var(--srms-surface-tertiary);
+  --login-input-border: var(--srms-border-strong);
+  --login-input-border-hover: #525252;
+  --login-input-border-focus: #f2f2f2;
+  --login-input-text: var(--srms-ink);
+  --login-input-placeholder: var(--srms-subtle-text);
+  --login-input-shadow-focus: 0 0 0 3px var(--srms-focus-ring);
+  --login-autofill-bg: var(--srms-surface);
+  --login-vis-hover-bg: var(--srms-hover-wash);
+  --login-vis-hover-color: var(--srms-ink);
+  --login-error-bg: var(--srms-danger-bg);
+  --login-error-border: var(--srms-danger-border);
+  --login-error-text: var(--srms-danger);
+  --login-submit-bg: var(--srms-btn-bg);
+  --login-submit-bg-hover: var(--srms-btn-bg-hover);
+  --login-submit-bg-active: #d9d9d9;
+  --login-submit-text: var(--srms-btn-ink);
+  --login-submit-shadow: 0 6px 22px rgba(255, 255, 255, 0.12);
+  --login-spinner-track: rgba(17, 17, 17, 0.24);
+  --login-spinner-head: #111111;
+}
+
+.srms-login-shell {
+  position: relative;
+  width: 100%;
+  max-width: 1140px;
+  min-height: 620px;
+  background-color: var(--login-shell-bg);
+  border: 1px solid var(--login-shell-border);
+  border-radius: 24px;
+  box-shadow: var(--login-shell-shadow);
+  padding: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 58fr) minmax(0, 42fr);
+  align-items: stretch;
+  gap: 14px;
+}
+
+/* ---------- Left Section: Interactive Character Illustration (~58%) ---------- */
+.srms-login-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(16px, 3vw, 36px) clamp(12px, 2.5vw, 28px);
+  border-radius: 18px;
+  background-color: var(--login-stage-bg);
+  border: 1px solid var(--login-stage-border);
+  min-width: 0;
+  position: relative;
+}
+
+.srms-squad {
+  width: 100%;
+  max-width: 530px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.srms-squad-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+/* ---------- Character Transitions & States (Preserved Intact) ---------- */
+.srms-char {
+  transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.srms-char-face {
+  transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.srms-antennae {
+  transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.srms-eye-open {
+  transition:
+    opacity 110ms ease,
+    transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.srms-eye-closed,
+.srms-eye-happy {
+  transition: opacity 120ms ease;
+}
+
+/* Subtle idle breathing — staggered durations & phases for organic feel */
+.srms-char--normal .srms-char-motion {
+  animation: srms-char-breathe 4.4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.srms-char--purple.srms-char--normal .srms-char-motion {
+  animation-duration: 4.6s;
+  animation-delay: -0.4s;
+}
+
+.srms-char--yellow.srms-char--normal .srms-char-motion {
+  animation-duration: 5.1s;
+  animation-delay: -1.8s;
+}
+
+.srms-char--coral.srms-char--normal .srms-char-motion {
+  animation-duration: 4.3s;
+  animation-delay: -2.6s;
+}
+
+.srms-char--mint.srms-char--normal .srms-char-motion {
+  animation-duration: 3.9s;
+  animation-delay: -1.1s;
+}
+
+.srms-char--pink.srms-char--normal .srms-char-motion {
+  animation-duration: 4.5s;
+  animation-delay: -3.2s;
+}
+
+.srms-char--blue.srms-char--normal .srms-char-motion {
+  animation-duration: 3.7s;
+  animation-delay: -0.9s;
+}
+
+@keyframes srms-char-breathe {
+  0%,
+  100% {
+    transform: translateY(0px) scaleY(1);
+  }
+  50% {
+    transform: translateY(-2.8px) scaleY(1.012);
+  }
+}
+
+/* State 4 — Protective turn-away (faces turn left, away from right-side password field) */
+.srms-char--protective {
+  transform: rotate(-3.8deg) translateX(-4px);
+}
+
+.srms-char--coral.srms-char--protective {
+  transform: rotate(-4.5deg) translateX(-6px);
+}
+
+.srms-char--purple.srms-char--protective {
+  transform: rotate(-3.2deg) translateX(-3px);
+}
+
+.srms-char--protective .srms-char-face {
+  transform: translate(-12px, 2px);
+}
+
+.srms-char--purple.srms-char--protective .srms-char-face {
+  transform: translate(-14px, 2px);
+}
+
+.srms-char--yellow.srms-char--protective .srms-char-face {
+  transform: translate(-15px, 2px);
+}
+
+.srms-char--coral.srms-char--protective .srms-char-face {
+  transform: translate(-14px, 3px);
+}
+
+.srms-char--mint.srms-char--protective .srms-char-face {
+  transform: translate(-11px, 2px);
+}
+
+.srms-char--pink.srms-char--protective .srms-char-face {
+  transform: translate(-13px, 2px);
+}
+
+.srms-char--blue.srms-char--protective .srms-char-face {
+  transform: translate(-11px, 2px);
+}
+
+/* State 5 — Blue character sneaky peek toward the revealed password on the right */
+.srms-char--blue.srms-char--peeking {
+  transform: rotate(7.5deg) translate(7px, -2px);
+}
+
+.srms-char--blue.srms-char--peeking .srms-char-face {
+  transform: translate(11px, -1px);
+}
+
+.srms-char--blue.srms-char--peeking .srms-antennae--blue {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  transform: rotate(8deg) translateX(2px);
+}
+
+/* State 6 — Coordinated joyful celebration jump on confirmed backend login */
+.srms-char--celebrate {
+  transform: rotate(0deg) translateX(0px);
+}
+
+.srms-char--celebrate .srms-char-face {
+  transform: translate(0px, -2px);
+}
+
+.srms-char--celebrate .srms-char-motion {
+  animation: srms-char-celebrate-jump 0.62s cubic-bezier(0.28, 0.84, 0.42, 1) infinite;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.srms-char--purple.srms-char--celebrate .srms-char-motion {
+  animation-delay: 0ms;
+}
+
+.srms-char--mint.srms-char--celebrate .srms-char-motion {
+  animation-delay: 45ms;
+}
+
+.srms-char--yellow.srms-char--celebrate .srms-char-motion {
+  animation-delay: 85ms;
+}
+
+.srms-char--blue.srms-char--celebrate .srms-char-motion {
+  animation-delay: 120ms;
+}
+
+.srms-char--coral.srms-char--celebrate .srms-char-motion {
+  animation-delay: 155ms;
+}
+
+.srms-char--pink.srms-char--celebrate .srms-char-motion {
+  animation-delay: 190ms;
+}
+
+@keyframes srms-char-celebrate-jump {
+  0%,
+  100% {
+    transform: translateY(0px) scaleX(1) scaleY(1);
+  }
+  16% {
+    transform: translateY(3px) scaleX(1.05) scaleY(0.94);
+  }
+  46% {
+    transform: translateY(-22px) scaleX(0.96) scaleY(1.05);
+  }
+  78% {
+    transform: translateY(2px) scaleX(1.03) scaleY(0.96);
+  }
+}
+
+.srms-sparkles {
+  opacity: 0;
+  transform-origin: 280px 100px;
+  transform: scale(0.75);
+  transition:
+    opacity 220ms ease,
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.srms-sparkles--active {
+  opacity: 1;
+  transform: scale(1);
+  animation: srms-sparkle-float 0.85s ease-in-out infinite alternate;
+}
+
+@keyframes srms-sparkle-float {
+  from {
+    transform: translateY(0px) scale(0.96);
+  }
+  to {
+    transform: translateY(-8px) scale(1.06);
+  }
+}
+
+/* ---------- Right Section: Login Panel (~42%) ---------- */
+.srms-login-panel {
+  position: relative;
+  border: 1px solid var(--login-panel-border);
+  border-radius: 18px;
+  background-color: var(--login-panel-bg);
+  padding: clamp(56px, 5.5vw, 68px) clamp(24px, 3.8vw, 44px) clamp(32px, 4.5vw, 52px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+
+.srms-login-theme-bar {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+}
+
+.srms-login-panel-inner {
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+}
+
+.srms-login-header {
+  text-align: center;
+  margin-bottom: 34px;
+}
+
+.srms-login-heading {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-size: clamp(24px, 2.3vw, 28px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  color: var(--login-heading);
+}
+
+.srms-login-subtitle {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--login-subtitle);
+}
+
+/* ---------- Minimal Form Controls ---------- */
+.srms-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.srms-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.srms-field-label {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--login-label);
+  letter-spacing: -0.005em;
+}
+
+.srms-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.srms-input-icon {
+  position: absolute;
+  left: 14px;
+  width: 17px;
+  height: 17px;
+  color: var(--login-icon);
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 160ms ease;
+}
+
+.srms-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px 0 42px;
+  border-radius: 10px;
+  border: 1px solid var(--login-input-border);
+  background-color: var(--login-input-bg);
+  color: var(--login-input-text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+  outline: none;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.srms-input--password {
+  padding-right: 44px;
+}
+
+.srms-input::placeholder {
+  color: var(--login-input-placeholder);
+}
+
+.srms-input:hover:not(:disabled):not(:focus) {
+  border-color: var(--login-input-border-hover);
+}
+
+.srms-input:focus {
+  border-color: var(--login-input-border-focus);
+  background-color: var(--login-input-bg-focus);
+  box-shadow: var(--login-input-shadow-focus);
+}
+
+.srms-input-wrap:focus-within .srms-input-icon {
+  color: var(--login-icon-focus);
+}
+
+.srms-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Keep browser autofill consistent with active Light/Dark surface */
+.srms-input:-webkit-autofill,
+.srms-input:-webkit-autofill:hover,
+.srms-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--login-input-text);
+  -webkit-box-shadow: 0 0 0 1000px var(--login-autofill-bg) inset;
+  caret-color: var(--login-input-text);
+  transition: background-color 9999s ease-out 0s;
+}
+
+.srms-visibility-btn {
+  position: absolute;
+  right: 6px;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--login-icon);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease;
+}
+
+.srms-visibility-btn:hover:not(:disabled) {
+  color: var(--login-vis-hover-color);
+  background-color: var(--login-vis-hover-bg);
+}
+
+.srms-visibility-btn:focus-visible {
+  outline: 2px solid var(--srms-accent);
+  outline-offset: 1px;
+}
+
+.srms-visibility-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Error Alert */
+.srms-login-error {
+  margin: 0;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background-color: var(--login-error-bg);
+  border: 1px solid var(--login-error-border);
+  color: var(--login-error-text);
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* Primary Sign In Button */
+.srms-login-submit {
+  width: 100%;
+  height: 45px;
+  margin-top: 6px;
+  border: none;
+  border-radius: 10px;
+  background-color: var(--login-submit-bg);
+  color: var(--login-submit-text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    transform 120ms ease,
+    box-shadow 160ms ease,
+    opacity 160ms ease;
+}
+
+.srms-login-submit:hover:not(:disabled) {
+  background-color: var(--login-submit-bg-hover);
+  box-shadow: var(--login-submit-shadow);
+}
+
+.srms-login-submit:active:not(:disabled) {
+  transform: scale(0.985);
+  background-color: var(--login-submit-bg-active);
+}
+
+.srms-login-submit:focus-visible {
+  outline: 2px solid var(--srms-accent);
+  outline-offset: 3px;
+}
+
+.srms-login-submit:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+.srms-login-spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid var(--login-spinner-track);
+  border-top-color: var(--login-spinner-head);
+  border-radius: 50%;
+  animation: srms-spin 0.7s linear infinite;
+}
+
+@keyframes srms-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.srms-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Responsive: Tablet (<= 980px) ---------- */
+@media (max-width: 980px) {
+  .srms-login-shell {
+    max-width: 860px;
+    min-height: 540px;
+    grid-template-columns: minmax(0, 54fr) minmax(0, 46fr);
+    padding: 14px;
+  }
+
+  .srms-squad {
+    max-width: 420px;
+  }
+
+  .srms-login-panel {
+    padding: 58px 26px 32px;
+  }
+}
+
+/* ---------- Responsive: Mobile (<= 768px) ---------- */
+@media (max-width: 768px) {
+  .srms-login-page {
+    padding: 16px;
+    align-items: flex-start;
+  }
+
+  .srms-login-shell {
+    min-height: auto;
+    grid-template-columns: 1fr;
+    border-radius: 20px;
+    padding: 14px;
+    gap: 10px;
+    margin: auto 0;
+  }
+
+  .srms-login-stage {
+    padding: 14px 12px 6px;
+  }
+
+  .srms-squad {
+    max-width: 310px;
+  }
+
+  .srms-login-panel {
+    border-radius: 14px;
+    padding: 58px 20px 30px;
+  }
+
+  .srms-login-header {
+    margin-bottom: 26px;
+  }
+}
+
+@media (max-width: 420px) {
+  .srms-login-page {
+    padding: 12px;
+  }
+
+  .srms-squad {
+    max-width: 260px;
+  }
+
+  .srms-login-panel {
+    padding: 56px 16px 26px;
+  }
+}
+
+/* ---------- Accessibility: Reduced Motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .srms-char--normal .srms-char-motion,
+  .srms-char--celebrate .srms-char-motion,
+  .srms-sparkles--active {
+    animation: none;
+  }
+
+  .srms-char,
+  .srms-char-face,
+  .srms-antennae,
+  .srms-eye-open,
+  .srms-eye-closed,
+  .srms-eye-happy,
+  .srms-sparkles,
+  .srms-input,
+  .srms-login-submit {
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RootNamespace>GuiProbe</RootNamespace>
+    <AssemblyName>GuiProbe</AssemblyName>
+    <GuiRoot>..\SRMS.Gui</GuiRoot>
+  </PropertyGroup>
+
+  <!--
+    Headless verification of the wiring between the GUI and the database.
+
+    This project compiles the REAL Data\Sql repositories, models and
+    interfaces of SRMS.Gui (not copies) and drives them against the live SRMS
+    database, so every stored procedure the WinForms client calls is exercised
+    end to end for all five roles plus the Part B workflow - without clicking
+    through the forms.
+
+    Run it after SRMS_Database_Full.sql with: dotnet run -p GuiProbe
+    It prints PASS / FAIL lines and exits with code 0 only when everything
+    passed (58 checks at the time of writing).
+  -->
+  <ItemGroup>
+    <Compile Include="$(GuiRoot)\Data\Sql\**\*.cs" LinkBase="Gui\Data\Sql" />
+    <Compile Include="$(GuiRoot)\Models\**\*.cs" LinkBase="Gui\Models" />
+    <Compile Include="$(GuiRoot)\Interfaces\**\*.cs" LinkBase="Gui\Interfaces" />
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
+  </ItemGroup>
+
+</Project>
